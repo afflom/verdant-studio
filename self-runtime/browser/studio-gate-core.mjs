@@ -23,7 +23,7 @@ async function load(base) {
     import(at('journey/build-core.mjs')), import(at('journey/model-guest.mjs')), import(at('journey/model-eval.mjs')),
     import(at('contract-rules.mjs')), import(at('journey/kappa-opfs.mjs')), import(at('sha256.mjs')),
   ]);
-  return { ...toolchain, ...lexleanCore, ...proveCore, ...buildCore, ...modelGuest, ...modelEval, ...contract, ...opfs, ...sha, guestUrl: at(`journey/${modelGuest.EVALUATOR_GUEST.file}`) };
+  return { ...toolchain, ...lexleanCore, ...proveCore, ...buildCore, ...modelGuest, ...modelEval, ...contract, ...opfs, ...sha, guestUrl: at(`journey/${modelGuest.EVALUATOR_GUEST.file}`), base };
 }
 
 export async function openGate({ lexlean, kernel, base }, onPost = () => {}) {
@@ -49,7 +49,7 @@ export async function openGate({ lexlean, kernel, base }, onPost = () => {}) {
   // (prove-core.mjs proveSnapshot), as model-prove-worker.mjs keeps them: a later gate judges again only what changed.
   // Every kept verdict is one this kernel reached in this origin; none is taken from anywhere else.
   const store = await lib.opfsStore();
-  const key = 'sha256:' + await lib.sha256Hex(new TextEncoder().encode(['prism/model-kernel-verdicts/1', pins.loader.kappa, pins.kernel.kappa, pins.library.kappa].join('\n')));
+  const key = 'sha256:' + await lib.sha256Hex(new TextEncoder().encode(['prism/model-kernel-verdicts/2', pins.loader.kappa, pins.kernel.kappa, pins.library.kappa, lib.LOWERING_LABEL].join('\n')));
   let known = new Map();
   if (!store.off) { try { const name = await store.bound(key); const bytes = name ? await store.get(name) : null; if (bytes) known = new Map(Object.entries(JSON.parse(new TextDecoder().decode(bytes)))); } catch {} }
   const keep = store.off ? null : async (verdicts) => { try { await store.bind(key, await store.put(new TextEncoder().encode(JSON.stringify(Object.fromEntries(verdicts))))); } catch {} };
@@ -90,3 +90,27 @@ export async function runGate(opened, id, { model, workspace, skipped = [], pref
   };
 }
 
+
+/**
+ * A recording's answers, replayed against Studio's own holo (replay.mjs experimental_replay): the gate for content
+ * Studio.Import admits into another project's history. The holo is built here from Studio's model as the gate builds
+ * it, so what admits the records is Studio as it stands at that head, proved and tested in this page.
+ */
+export async function replayGate(opened, id, { model, recording, prefix = null }) {
+  const { module, k, evaluator, prover } = await opened;
+  const started = performance.now();
+  const files = new Map(Object.entries(model).map(([p, b]) => [p, typeof b === 'string' ? new TextEncoder().encode(b) : b]));
+  k.reset();
+  const built = await lib.buildFromFiles({ files, lexlean: module, evaluator, prove: prover, sources: false, onStage: (stage) => post({ id, stage }) });
+  if (!built.ok || !built.holo) return { passed: false, message: `Studio's holo was not built: ${built.message}` };
+  post({ id, stage: 'replay' });
+  const r = await new Promise((resolve) => {
+    const w = new Worker(new URL('./studio-replay-worker.mjs', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => { w.terminate(); resolve(data); };
+    w.onerror = (e) => { w.terminate(); resolve({ error: String(e.message ?? e) }); };
+    w.postMessage({ base: lib.base, holo: built.holo.bytes, recording });
+  });
+  if (r.error) return { passed: false, message: `the replay did not run: ${r.error}` };
+  const first = r.first;
+  return { passed: r.divergenceCount === 0 && r.events > 0, holo: built.holo.label, events: r.events, divergences: r.divergenceCount, first, ms: Math.round(performance.now() - started) };
+}
