@@ -1,0 +1,125 @@
+\begin{lexlean}{Studio.Conversation}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Studio.Runtime}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: prismName,
+  parameters: [name : Bytes],
+  result: Bool,
+  body: (((prim length 0x707269736d3a : Nat) <? (prim length name : Nat)) && (Studio.Runtime::sameFrom name 0x707269736d3a 0 (prim length 0x707269736d3a : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: firstUnnamed,
+  parameters: [members : (List Bytes)],
+  result: (Option Bytes),
+  body: (match members
+    | List.nil => (ctor Option.none [Bytes])
+    | List.cons head rest => (if (prismName head) then (firstUnnamed rest) else (ctor Option.some [Bytes] head))),
+  recursive_argument: members,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isMember,
+  parameters: [who : Bytes, members : (List Bytes)],
+  result: Bool,
+  body: (match members
+    | List.nil => false
+    | List.cons head rest => ((Studio.Runtime::same head who) || (isMember who rest))),
+  recursive_argument: members,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: delivered,
+  parameters: [sender : Bytes, membersText : Bytes, members : (List Bytes)],
+  result: Bytes,
+  body: (match members
+    | List.nil => 0x696e76616c69642072657175657374
+    | List.cons one more => (match more
+      | List.nil => (prim append 0x64656c6976657265643a2061206e6f7465206f6620 (prim append sender (prim append 0x2c207365616c656420746f20 (prim append sender 0x20616c6f6e652c20746865206f6e65206d656d626572206f662069747320636f6e766572736174696f6e2028524643203934323029 : Bytes) : Bytes) : Bytes) : Bytes)
+      | List.cons two others => (match others
+        | List.nil => (prim append 0x64656c6976657265643a206120646972656374206d6573736167652066726f6d20 (prim append sender (prim append 0x20696e2074686520636f6e766572736174696f6e206f6620 (prim append membersText 0x2c207365616c656420746f20626f7468206f6620697473206d656d626572732028524643203934323029 : Bytes) : Bytes) : Bytes) : Bytes)
+        | List.cons three rest => (prim append 0x64656c6976657265643a20612067726f7570206d6573736167652066726f6d20 (prim append sender (prim append 0x20696e2074686520636f6e766572736174696f6e206f6620 (prim append membersText 0x2c207365616c656420746f2065616368206f6620697473206d656d626572732028524643203934323029 : Bytes) : Bytes) : Bytes) : Bytes)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: send,
+  parameters: [sender : Bytes, membersText : Bytes],
+  result: Bytes,
+  body: (match (firstUnnamed (Studio.Runtime::split membersText 44))
+    | Option.some unnamed => (prim append 0x726566757365643a20 (prim append unnamed 0x206973206e6f74206120507269736d2049442c20616e64206576657279206d656d626572206f66206120636f6e766572736174696f6e2c2068756d616e206f72206d616368696e652c206973206e616d65642062792069747320507269736d20494420285245512d505249534d2d49442d5052494d41525929 : Bytes) : Bytes)
+    | Option.none => (if (isMember sender (Studio.Runtime::split membersText 44)) then (delivered sender membersText (Studio.Runtime::split membersText 44)) else (prim append 0x726566757365643a20 (prim append sender (prim append 0x206973206e6f742061206d656d626572206f662074686520636f6e766572736174696f6e206f6620 (prim append membersText 0x2c20736f2069742073656e6473206e6f7468696e6720746f206974202852464320393432302067726f7570206d656d6265727368697029 : Bytes) : Bytes) : Bytes) : Bytes))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: request,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (match (Studio.Runtime::split value 9)
+    | List.cons verb f1 => (match f1
+      | List.cons sender f2 => (match f2
+        | List.cons membersText rest => (match rest
+          | List.nil => (if (Studio.Runtime::same verb 0x73656e64) then (send sender membersText) else 0x696e76616c69642072657175657374)
+          | List.cons extra others => 0x696e76616c69642072657175657374)
+        | List.nil => 0x696e76616c69642072657175657374)
+      | List.nil => 0x696e76616c69642072657175657374)
+    | List.nil => 0x696e76616c69642072657175657374),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_note_is_a_conversation_of_one,
+  parameters: [],
+  statement: ((request 0x73656e6409707269736d3a616c657809707269736d3a616c6578) = 0x64656c6976657265643a2061206e6f7465206f6620707269736d3a616c65782c207365616c656420746f20707269736d3a616c657820616c6f6e652c20746865206f6e65206d656d626572206f662069747320636f6e766572736174696f6e2028524643203934323029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_human_and_a_machine_message_directly,
+  parameters: [],
+  statement: ((request 0x73656e6409707269736d3a616c657809707269736d3a616c65782c707269736d3a636c61756465) = 0x64656c6976657265643a206120646972656374206d6573736167652066726f6d20707269736d3a616c657820696e2074686520636f6e766572736174696f6e206f6620707269736d3a616c65782c707269736d3a636c617564652c207365616c656420746f20626f7468206f6620697473206d656d626572732028524643203934323029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: machines_message_each_other_as_people_do,
+  parameters: [],
+  statement: ((request 0x73656e6409707269736d3a636c6175646509707269736d3a636c617564652c707269736d3a6f62736572766572) = 0x64656c6976657265643a206120646972656374206d6573736167652066726f6d20707269736d3a636c6175646520696e2074686520636f6e766572736174696f6e206f6620707269736d3a636c617564652c707269736d3a6f627365727665722c207365616c656420746f20626f7468206f6620697473206d656d626572732028524643203934323029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_group_message_reaches_every_member,
+  parameters: [],
+  statement: ((request 0x73656e6409707269736d3a626f6209707269736d3a616c65782c707269736d3a626f622c707269736d3a636c61756465) = 0x64656c6976657265643a20612067726f7570206d6573736167652066726f6d20707269736d3a626f6220696e2074686520636f6e766572736174696f6e206f6620707269736d3a616c65782c707269736d3a626f622c707269736d3a636c617564652c207365616c656420746f2065616368206f6620697473206d656d626572732028524643203934323029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_sender_outside_the_conversation,
+  parameters: [],
+  statement: ((request 0x73656e6409707269736d3a65766509707269736d3a616c65782c707269736d3a626f62) = 0x726566757365643a20707269736d3a657665206973206e6f742061206d656d626572206f662074686520636f6e766572736174696f6e206f6620707269736d3a616c65782c707269736d3a626f622c20736f2069742073656e6473206e6f7468696e6720746f206974202852464320393432302067726f7570206d656d6265727368697029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_member_named_by_no_prism_id,
+  parameters: [],
+  statement: ((request 0x73656e6409707269736d3a616c657809707269736d3a616c65782c6166666c6f6d) = 0x726566757365643a206166666c6f6d206973206e6f74206120507269736d2049442c20616e64206576657279206d656d626572206f66206120636f6e766572736174696f6e2c2068756d616e206f72206d616368696e652c206973206e616d65642062792069747320507269736d20494420285245512d505249534d2d49442d5052494d41525929),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

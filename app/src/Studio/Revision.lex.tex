@@ -1,0 +1,171 @@
+\begin{lexlean}{Studio.Revision}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Studio.Runtime}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: hexFrom,
+  parameters: [value : Bytes, offset : Nat, remaining : Nat],
+  result: Bool,
+  body: (match remaining
+    | Nat.zero => true
+    | Nat.succ rest => (match (prim index value offset : (Option UInt8))
+      | Option.none => true
+      | Option.some raw => (if (((48 <=? (prim to_nat raw : Nat)) && ((prim to_nat raw : Nat) <=? 57)) || ((97 <=? (prim to_nat raw : Nat)) && ((prim to_nat raw : Nat) <=? 102))) then (hexFrom value (offset + 1) rest) else false))),
+  recursive_argument: remaining,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: objectName,
+  parameters: [value : Bytes],
+  result: Bool,
+  body: ((((prim length value : Nat) =? 40) || ((prim length value : Nat) =? 64)) && (hexFrom value 0 (prim length value : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: text,
+  parameters: [value : Nat],
+  result: Bytes,
+  body: (Studio.Runtime::decimalFrom value 20 0x)
+}
+
+definition{
+  name: superseded,
+  parameters: [countText : Bytes],
+  result: Bytes,
+  body: (prim append 0x2073757065727365646573207265766973696f6e20 (prim append countText (prim append 0x2c20736f207665726469637473206f6e207265766973696f6e20 (prim append countText 0x20617265207265636f7264656420616e64206e6f7420636f756e746564202856452d3730207369676e696e675265717565737441646d69737369626c6529 : Bytes) : Bytes) : Bytes) : Bytes),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: push,
+  parameters: [change : Bytes, count : Nat, countText : Bytes, head : Bytes],
+  result: Bytes,
+  body: (if (not (objectName head)) then (prim append 0x726566757365643a20 (prim append head 0x206973206e6f74206120676974206f626a656374206e616d652c2034302068657861646563696d616c2064696769747320756e646572205348412d31206f7220363420756e646572205348412d3235362c20736f206974206e616d6573206e6f20636f6d6d6974206f6620746865206368616e67652028676974206f626a65637420666f726d617429 : Bytes) : Bytes) else (if (count =? 0) then (prim append 0x6f70656e65643a206368616e676520 (prim append change (prim append 0x2c207265766973696f6e203120617420636f6d6d697420 head : Bytes) : Bytes) : Bytes) else (prim append 0x726576697365643a207265766973696f6e20 (prim append (text (count + 1)) (prim append 0x206f66206368616e676520 (prim append change (prim append 0x20617420636f6d6d697420 (prim append head (superseded countText) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: range,
+  parameters: [start : Nat, count : Nat],
+  result: Bytes,
+  body: (if (count =? 1) then (text start) else (prim append (text start) (prim append 0x2c (text count) : Bytes) : Bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: anchor,
+  parameters: [path : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (if (count =? 0) then (prim append path (prim append 0x236c696e653d (prim append (text start) (prim append 0x2c (text start) : Bytes) : Bytes) : Bytes) : Bytes) else (prim append path (prim append 0x236c696e653d (prim append (text (prim subtract start 1 : Nat)) (prim append 0x2c (text ((prim subtract start 1 : Nat) + count)) : Bytes) : Bytes) : Bytes) : Bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: hunk,
+  parameters: [path : Bytes, oldStart : Nat, oldCount : Nat, newStart : Nat, newCount : Nat],
+  result: Bytes,
+  body: (if (((oldStart =? 0) && (not (oldCount =? 0))) || ((newStart =? 0) && (not (newCount =? 0)))) then 0x726566757365643a20612068756e6b2773206c696e657320617265206e756d62657265642066726f6d20312c20736f20612072616e6765207374617274732061742030206f6e6c79207768656e20697420697320656d7074792028756e6966696564206469666620666f726d617429 else (prim append 0x64696666202d2d67697420612f (prim append path (prim append 0x20622f (prim append path (prim append 0x0a4040202d (prim append (range oldStart oldCount) (prim append 0x202b (prim append (range newStart newCount) (prim append 0x2040400a616e63686f72656420617420 (prim append (anchor path newStart newCount) 0x2028524643203531343729 : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: request,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (match (Studio.Runtime::split value 9)
+    | List.cons verb f1 => (match f1
+      | List.cons a f2 => (match f2
+        | List.cons b f3 => (match f3
+          | List.cons c f4 => (match f4
+            | List.nil => (if (Studio.Runtime::same verb 0x70757368) then (match (Studio.Runtime::number b)
+              | Option.none => 0x696e76616c69642072657175657374
+              | Option.some count => (push a count b c)) else 0x696e76616c69642072657175657374)
+            | List.cons d f5 => (match f5
+              | List.cons e rest => (match rest
+                | List.nil => (if (Studio.Runtime::same verb 0x68756e6b) then (match (Studio.Runtime::number b)
+                  | Option.none => 0x696e76616c69642072657175657374
+                  | Option.some oldStart => (match (Studio.Runtime::number c)
+                    | Option.none => 0x696e76616c69642072657175657374
+                    | Option.some oldCount => (match (Studio.Runtime::number d)
+                      | Option.none => 0x696e76616c69642072657175657374
+                      | Option.some newStart => (match (Studio.Runtime::number e)
+                        | Option.none => 0x696e76616c69642072657175657374
+                        | Option.some newCount => (hunk a oldStart oldCount newStart newCount))))) else 0x696e76616c69642072657175657374)
+                | List.cons extra others => 0x696e76616c69642072657175657374)
+              | List.nil => 0x696e76616c69642072657175657374))
+          | List.nil => 0x696e76616c69642072657175657374)
+        | List.nil => 0x696e76616c69642072657175657374)
+      | List.nil => 0x696e76616c69642072657175657374)
+    | List.nil => 0x696e76616c69642072657175657374),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_first_push_opens_a_change,
+  parameters: [],
+  statement: ((request 0x70757368096b3766336109300930663165326433633462356136393738383739366135623463336432653166303066316532643363) = 0x6f70656e65643a206368616e6765206b376633612c207265766973696f6e203120617420636f6d6d69742030663165326433633462356136393738383739366135623463336432653166303066316532643363),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_new_revision_supersedes_the_last,
+  parameters: [],
+  statement: ((request 0x70757368096b3766336109320930663165326433633462356136393738383739366135623463336432653166303066316532643363) = 0x726576697365643a207265766973696f6e2033206f66206368616e6765206b3766336120617420636f6d6d697420306631653264336334623561363937383837393661356234633364326531663030663165326433632073757065727365646573207265766973696f6e20322c20736f207665726469637473206f6e207265766973696f6e203220617265207265636f7264656420616e64206e6f7420636f756e746564202856452d3730207369676e696e675265717565737441646d69737369626c6529),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_head_that_is_no_object_name,
+  parameters: [],
+  statement: ((request 0x70757368096b376633610931096d61696e) = 0x726566757365643a206d61696e206973206e6f74206120676974206f626a656374206e616d652c2034302068657861646563696d616c2064696769747320756e646572205348412d31206f7220363420756e646572205348412d3235362c20736f206974206e616d6573206e6f20636f6d6d6974206f6620746865206368616e67652028676974206f626a65637420666f726d617429),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_hunk_header_carries_both_ranges,
+  parameters: [],
+  statement: ((request 0x68756e6b096170702f7372632f436f6e74726163742e6c65782e74657809313009370931300938) = 0x64696666202d2d67697420612f6170702f7372632f436f6e74726163742e6c65782e74657820622f6170702f7372632f436f6e74726163742e6c65782e7465780a4040202d31302c37202b31302c382040400a616e63686f726564206174206170702f7372632f436f6e74726163742e6c65782e746578236c696e653d392c31372028524643203531343729),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_one_line_range_omits_its_count,
+  parameters: [],
+  statement: ((request 0x68756e6b09524541444d452e6d640933093109330931) = 0x64696666202d2d67697420612f524541444d452e6d6420622f524541444d452e6d640a4040202d33202b332040400a616e63686f72656420617420524541444d452e6d64236c696e653d322c332028524643203531343729),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: an_added_file_starts_from_an_empty_range,
+  parameters: [],
+  statement: ((request 0x68756e6b09646f63732f6e65772e6d640930093009310934) = 0x64696666202d2d67697420612f646f63732f6e65772e6d6420622f646f63732f6e65772e6d640a4040202d302c30202b312c342040400a616e63686f72656420617420646f63732f6e65772e6d64236c696e653d302c342028524643203531343729),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_range_starting_at_zero,
+  parameters: [],
+  statement: ((request 0x68756e6b09524541444d452e6d640930093209310932) = 0x726566757365643a20612068756e6b2773206c696e657320617265206e756d62657265642066726f6d20312c20736f20612072616e6765207374617274732061742030206f6e6c79207768656e20697420697320656d7074792028756e6966696564206469666620666f726d617429),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_range_that_is_no_number,
+  parameters: [],
+  statement: ((request 0x68756e6b09524541444d452e6d64097468726565093109330931) = 0x696e76616c69642072657175657374),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

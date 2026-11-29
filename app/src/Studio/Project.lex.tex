@@ -34,24 +34,6 @@ definition{
 }
 
 definition{
-  name: maintainerOf,
-  parameters: [owner : Bytes, links : (List Bytes)],
-  result: (Option Bytes),
-  body: (match links
-    | List.nil => (ctor Option.none [Bytes])
-    | List.cons link rest => (if ((Studio.Runtime::same (linkedLogin link) owner) && (not ((prim length (linkedPrismId link) : Nat) =? 0))) then (ctor Option.some [Bytes] (linkedPrismId link)) else (maintainerOf owner rest))),
-  recursive_argument: links,
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: noMaintainerRefusal,
-  parameters: [studioProject : Bytes, owner : Bytes],
-  result: Bytes,
-  body: (prim append (prim append 0x726566757365643a206e6f20507269736d204944206973206c696e6b656420746f20 owner : Bytes) (prim append (prim append 0x2c20746865206f776e6572206f6620 studioProject : Bytes) (prim append 0x2c20736f20 (prim append studioProject 0x20686173206e6f206d61696e7461696e657220796574 : Bytes) : Bytes) : Bytes) : Bytes)
-}
-
-definition{
   name: maintainerAnswer,
   parameters: [studioProject : Bytes, prismId : Bytes],
   result: Bytes,
@@ -59,12 +41,47 @@ definition{
 }
 
 definition{
-  name: maintainer,
-  parameters: [studioProject : Bytes, owner : Bytes, links : (List Bytes)],
+  name: prismIdName,
+  parameters: [name : Bytes],
+  result: Bool,
+  body: (((prim length 0x707269736d3a : Nat) <? (prim length name : Nat)) && (Studio.Runtime::sameFrom name 0x707269736d3a 0 (prim length 0x707269736d3a : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: notPrismIdRefusal,
+  parameters: [studioProject : Bytes, genesis : Bytes],
   result: Bytes,
-  body: (match (maintainerOf owner links)
-    | Option.none => (noMaintainerRefusal studioProject owner)
-    | Option.some prismId => (maintainerAnswer studioProject prismId)),
+  body: (prim append 0x726566757365643a20 (prim append genesis (prim append 0x206973206e6f74206120507269736d2049442c20616e6420746865206d61696e7461696e6572206f6620 (prim append studioProject 0x2069732074686520507269736d204944206f66206974732047656e65736973204f776e65722c2077686f20626f6f747374726170732069742077697468206e6f20476974487562206163636f756e74202856452d3730292c20736f20616e206964656e74697479206c696e6b656420746f206120507269736d2049442c2073756368206173206120476974487562206c6f67696e2c206769766573206e6f20617574686f7269747920696e2056657264616e74 : Bytes) : Bytes) : Bytes) : Bytes)
+}
+
+definition{
+  name: maintainer,
+  parameters: [studioProject : Bytes, genesis : Bytes],
+  result: Bytes,
+  body: (if (prismIdName genesis) then (maintainerAnswer studioProject genesis) else (notPrismIdRefusal studioProject genesis)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: linkAnswer,
+  parameters: [studioProject : Bytes, identity : Bytes, service : Bytes, login : Bytes],
+  result: Bytes,
+  body: (prim append identity (prim append 0x206c696e6b732069747320 (prim append service (prim append 0x206964656e7469747920 (prim append login (prim append 0x2c207768696368206f6e6c792070757368657320616e642070756c6c732074686520 (prim append service (prim append 0x206d6972726f72206f6620 (prim append studioProject 0x20616e642069747320636f6e74656e742066656564732c20616e64206769766573206e6f2061636365737320746f206f7220617574686f7269747920696e2056657264616e74 : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes)
+}
+
+definition{
+  name: linkRefusal,
+  parameters: [identity : Bytes, service : Bytes, login : Bytes],
+  result: Bytes,
+  body: (prim append 0x726566757365643a2074686520 (prim append service (prim append 0x206964656e7469747920 (prim append login (prim append 0x2063616e206265206c696e6b6564206f6e6c7920746f206120507269736d2049442c20616e6420 (prim append identity 0x206973206e6f74206f6e652c20626563617573652056657264616e7420646570656e6473206f6e6c79206f6e2056657264616e74 : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes)
+}
+
+definition{
+  name: linkRequest,
+  parameters: [studioProject : Bytes, identity : Bytes, service : Bytes, login : Bytes],
+  result: Bytes,
+  body: (if (prismIdName identity) then (linkAnswer studioProject identity service login) else (linkRefusal identity service login)),
   axioms: [Quot.sound, propext]
 }
 
@@ -104,13 +121,21 @@ definition{
   body: (match (Studio.Runtime::split value 9)
     | List.cons verb more => (match more
       | List.cons studioProject more2 => (match more2
-        | List.cons subject more3 => (if (Studio.Runtime::same verb 0x6d61696e7461696e6572) then (maintainer studioProject subject more3) else (if (Studio.Runtime::same verb 0x616363657373) then (match more3
+        | List.cons subject more3 => (if (Studio.Runtime::same verb 0x6d61696e7461696e6572) then (match more3
+          | List.nil => (maintainer studioProject subject)
+          | List.cons extra others => 0x696e76616c69642072657175657374) else (if (Studio.Runtime::same verb 0x6c696e6b) then (match more3
+          | List.cons service more4 => (match more4
+            | List.cons login more5 => (match more5
+              | List.nil => (linkRequest studioProject subject service login)
+              | List.cons extra others => 0x696e76616c69642072657175657374)
+            | List.nil => 0x696e76616c69642072657175657374)
+          | List.nil => 0x696e76616c69642072657175657374) else (if (Studio.Runtime::same verb 0x616363657373) then (match more3
           | List.cons requester more4 => (match more4
             | List.cons scope more5 => (match more5
               | List.nil => (access studioProject subject requester scope)
               | List.cons extra others => 0x696e76616c69642072657175657374)
             | List.nil => 0x696e76616c69642072657175657374)
-          | List.nil => 0x696e76616c69642072657175657374) else 0x696e76616c69642072657175657374))
+          | List.nil => 0x696e76616c69642072657175657374) else 0x696e76616c69642072657175657374)))
         | List.nil => 0x696e76616c69642072657175657374)
       | List.nil => 0x696e76616c69642072657175657374)
     | List.nil => 0x696e76616c69642072657175657374),
@@ -118,17 +143,33 @@ definition{
 }
 
 theorem{
-  name: the_owners_linked_prism_id_maintains_the_project,
+  name: the_genesis_owners_prism_id_maintains_the_project,
   parameters: [],
-  statement: ((request 0x6d61696e7461696e65720976657264616e742d73747564696f096166666c6f6d09707269736d3a6167656e743d636c6175646509707269736d3a616c65783d6166666c6f6d) = (maintainerAnswer 0x76657264616e742d73747564696f 0x707269736d3a616c6578)),
+  statement: ((request 0x6d61696e7461696e65720976657264616e742d73747564696f09707269736d3a616c6578) = (maintainerAnswer 0x76657264616e742d73747564696f 0x707269736d3a616c6578)),
   proof: decide{},
   axioms: []
 }
 
 theorem{
-  name: refuses_a_project_whose_owner_has_no_linked_prism_id,
+  name: refuses_a_maintainer_that_is_not_a_prism_id,
   parameters: [],
-  statement: ((request 0x6d61696e7461696e65720976657264616e742d73747564696f096166666c6f6d09707269736d3a6167656e743d636c61756465) = (noMaintainerRefusal 0x76657264616e742d73747564696f 0x6166666c6f6d)),
+  statement: ((request 0x6d61696e7461696e65720976657264616e742d73747564696f096166666c6f6d) = (notPrismIdRefusal 0x76657264616e742d73747564696f 0x6166666c6f6d)),
+  proof: decide{},
+  axioms: []
+}
+
+theorem{
+  name: a_linked_identity_only_mirrors,
+  parameters: [],
+  statement: ((request 0x6c696e6b0976657264616e742d73747564696f09707269736d3a616c657809676974687562096166666c6f6d) = (linkAnswer 0x76657264616e742d73747564696f 0x707269736d3a616c6578 0x676974687562 0x6166666c6f6d)),
+  proof: decide{},
+  axioms: []
+}
+
+theorem{
+  name: refuses_to_link_an_identity_to_no_prism_id,
+  parameters: [],
+  statement: ((request 0x6c696e6b0976657264616e742d73747564696f09616c657809676974687562096166666c6f6d) = (linkRefusal 0x616c6578 0x676974687562 0x6166666c6f6d)),
   proof: decide{},
   axioms: []
 }

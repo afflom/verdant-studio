@@ -7,6 +7,11 @@
 \importmodule{Studio.Gui.Approval}
 \importmodule{Studio.Gui.Instance}
 \importmodule{Studio.Gui.Mirror}
+\importmodule{Studio.Gui.Inbox}
+\importmodule{Studio.Gui.Change}
+\importmodule{Studio.Gui.History}
+\importmodule{Studio.Gui.Code}
+\importmodule{Studio.Gui.Chat}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -25,7 +30,7 @@ definition{
   name: journeyAnswer,
   parameters: [journey : Bytes, rest : Bytes],
   result: Bytes,
-  body: (if (Studio.Runtime::same journey 0x636f6f7264696e6174696f6e) then (Studio.Gui.Coordination::request rest) else (if (Studio.Runtime::same journey 0x63726561746f72) then (Studio.Gui.Generation::request rest) else (if (Studio.Runtime::same journey 0x617070726f76616c) then (Studio.Gui.Approval::request rest) else (if (Studio.Runtime::same journey 0x696e7374616e636573) then (Studio.Gui.Instance::request rest) else (if (Studio.Runtime::same journey 0x6d6972726f72) then (Studio.Gui.Mirror::request rest) else 0x696e76616c69642072657175657374))))),
+  body: (if (Studio.Runtime::same journey 0x636f6f7264696e6174696f6e) then (Studio.Gui.Coordination::request rest) else (if (Studio.Runtime::same journey 0x63726561746f72) then (Studio.Gui.Generation::request rest) else (if (Studio.Runtime::same journey 0x617070726f76616c) then (Studio.Gui.Approval::request rest) else (if (Studio.Runtime::same journey 0x696e7374616e636573) then (Studio.Gui.Instance::request rest) else (if (Studio.Runtime::same journey 0x6d6972726f72) then (Studio.Gui.Mirror::request rest) else (if (Studio.Runtime::same journey 0x696e626f78) then (Studio.Gui.Inbox::request rest) else (if (Studio.Runtime::same journey 0x6368616e6765) then (Studio.Gui.Change::request rest) else (if (Studio.Runtime::same journey 0x686973746f7279) then (Studio.Gui.History::request rest) else (if (Studio.Runtime::same journey 0x636f6465) then (Studio.Gui.Code::request rest) else (if (Studio.Runtime::same journey 0x63686174) then (Studio.Gui.Chat::request rest) else 0x696e76616c69642072657175657374)))))))))),
   axioms: [Quot.sound, propext]
 }
 

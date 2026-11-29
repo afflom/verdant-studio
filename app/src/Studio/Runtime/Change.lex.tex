@@ -1,0 +1,171 @@
+\begin{lexlean}{Studio.Runtime.Change}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Studio.Runtime}
+\importmodule{Studio.User}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: two,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: quorumThresholdValid,
+  parameters: [threshold : Nat, admins : Nat],
+  result: Bool,
+  body: (((1 <=? threshold) && (threshold <=? admins)) && (if ((two) <=? admins) then ((two) <=? threshold) else true)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: approved,
+  parameters: [approvals : Nat, threshold : Nat, admins : Nat],
+  result: Bool,
+  body: ((quorumThresholdValid threshold admins) && (threshold <=? approvals)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: authorized,
+  parameters: [grant : Bytes, approvals : Nat, threshold : Nat, admins : Nat],
+  result: Bool,
+  body: ((Studio.Runtime::same grant 0x7374616e64696e67) || (approved approvals threshold admins)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: finalized,
+  parameters: [contributor : Bytes, maintainer : Bytes, revision : Bytes, grant : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (prim append (prim append 0x66696e616c697a65643a20746865206d65726765436f6d6d6974207369676e696e67207265717565737420666f72207265766973696f6e20 revision : Bytes) (prim append 0x2c207369676e656420627920 contributor : Bytes) : Bytes) (prim append 0x20616e642061646d697474656420756e6465722074686520617574686f72697479206f6620 maintainer : Bytes) : Bytes) (if (Studio.Runtime::same grant 0x7374616e64696e67) then 0x20627920697473207374616e64696e67206772616e742c20736f2053747564696f20636f6d6d69747320697420746f20697473206f776e207265766973696f6e7320616e6420476974487562207265636569766573206974206f6e6c7920617320746865206d6972726f72206f6620612072656c65617365202856452d373029 else 0x206279206974732061646d696e73272071756f72756d2c20736f2053747564696f20636f6d6d69747320697420746f20697473206f776e207265766973696f6e7320616e6420476974487562207265636569766573206974206f6e6c7920617320746865206d6972726f72206f6620612072656c65617365202856452d373029) : Bytes),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: judge,
+  parameters: [contributor : Bytes, maintainer : Bytes, revision : Bytes, signature : Bytes, verdict : Bytes, epochText : Bytes, expiryText : Bytes, epoch : Nat, expiry : Nat, gate : Bytes, grant : Bytes, approvals : Nat, threshold : Nat, admins : Nat],
+  result: Bytes,
+  body: (if (not (Studio.Runtime::same signature 0x7369676e6564)) then (prim append 0x726566757365643a20746865207369676e696e67207265717565737420666f72207265766973696f6e20 (prim append revision 0x2063617272696573206e6f20507269736d204944207369676e6174757265206f6620697473207265717565737465722c20736f206974206973206e6f742061646d69737369626c65202856452d3730207369676e696e675265717565737441646d69737369626c6529 : Bytes) : Bytes) else (if (Studio.Runtime::same verdict 0x72656a6563746564) then (prim append 0x726566757365643a20616e2061646d696e2072656a656374656420746865207369676e696e67207265717565737420666f72207265766973696f6e20 revision : Bytes) else (if (not (epoch <=? expiry)) then (prim append (prim append 0x726566757365643a20746865207369676e696e672072657175657374206578706972656420617420617574686f726974792065706f636820 expiryText : Bytes) (prim append 0x2c20616e64207468652065706f6368206973206e6f7720 epochText : Bytes) : Bytes) else (if (not (Studio.Runtime::same gate 0x706173736564)) then (prim append 0x726566757365643a207468652073747564696f20636865636b20646964206e6f742070617373206f6e207265766973696f6e20 (prim append revision 0x2c20736f206e6f206368616e676520697320636f6d6d6974746564202853747564696f2e52756e74696d652e4761746529 : Bytes) : Bytes) else (if (authorized grant approvals threshold admins) then (finalized contributor maintainer revision grant) else (prim append 0x726566757365643a20746865207369676e696e67207265717565737420666f72207265766973696f6e20 (prim append revision 0x20686173206e6569746865722061207374616e64696e67206772616e74206e6f72206974732061646d696e73272071756f72756d202856452d37302071756f72756d5468726573686f6c6456616c696429 : Bytes) : Bytes)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: numbers,
+  parameters: [contributor : Bytes, maintainer : Bytes, revision : Bytes, signature : Bytes, verdict : Bytes, epochText : Bytes, expiryText : Bytes, gate : Bytes, grant : Bytes, approvalsText : Bytes, thresholdText : Bytes, adminsText : Bytes],
+  result: Bytes,
+  body: (match (Studio.Runtime::number epochText)
+    | Option.none => 0x696e76616c69642072657175657374
+    | Option.some epoch => (match (Studio.Runtime::number expiryText)
+      | Option.none => 0x696e76616c69642072657175657374
+      | Option.some expiry => (match (Studio.Runtime::number approvalsText)
+        | Option.none => 0x696e76616c69642072657175657374
+        | Option.some approvals => (match (Studio.Runtime::number thresholdText)
+          | Option.none => 0x696e76616c69642072657175657374
+          | Option.some threshold => (match (Studio.Runtime::number adminsText)
+            | Option.none => 0x696e76616c69642072657175657374
+            | Option.some admins => (judge contributor maintainer revision signature verdict epochText expiryText epoch expiry gate grant approvals threshold admins)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: request,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (match (Studio.Runtime::split value 9)
+    | List.cons verb f1 => (match f1
+      | List.cons contributor f2 => (match f2
+        | List.cons maintainer f3 => (match f3
+          | List.cons revision f4 => (match f4
+            | List.cons signature f5 => (match f5
+              | List.cons verdict f6 => (match f6
+                | List.cons epochText f7 => (match f7
+                  | List.cons expiryText f8 => (match f8
+                    | List.cons gate f9 => (match f9
+                      | List.cons grant f10 => (match f10
+                        | List.cons approvalsText f11 => (match f11
+                          | List.cons thresholdText f12 => (match f12
+                            | List.cons adminsText rest => (if (Studio.Runtime::same verb 0x6d65726765) then (numbers contributor maintainer revision signature verdict epochText expiryText gate grant approvalsText thresholdText adminsText) else 0x696e76616c69642072657175657374)
+                            | List.nil => 0x696e76616c69642072657175657374)
+                          | List.nil => 0x696e76616c69642072657175657374)
+                        | List.nil => 0x696e76616c69642072657175657374)
+                      | List.nil => 0x696e76616c69642072657175657374)
+                    | List.nil => 0x696e76616c69642072657175657374)
+                  | List.nil => 0x696e76616c69642072657175657374)
+                | List.nil => 0x696e76616c69642072657175657374)
+              | List.nil => 0x696e76616c69642072657175657374)
+            | List.nil => 0x696e76616c69642072657175657374)
+          | List.nil => 0x696e76616c69642072657175657374)
+        | List.nil => 0x696e76616c69642072657175657374)
+      | List.nil => 0x696e76616c69642072657175657374)
+    | List.nil => 0x696e76616c69642072657175657374),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: one_admin_is_its_own_quorum,
+  parameters: [],
+  statement: ((quorumThresholdValid 1 1) = true),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: two_admins_need_two_approvals,
+  parameters: [],
+  statement: ((quorumThresholdValid 1 2) = false),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_standing_grant_finalizes_a_signed_passing_change,
+  parameters: [],
+  statement: ((request 0x6d6572676509707269736d3a6167656e7409707269736d3a616c65780963353837633031097369676e6564096f70656e0933093509706173736564097374616e64696e67093009310931) = 0x66696e616c697a65643a20746865206d65726765436f6d6d6974207369676e696e67207265717565737420666f72207265766973696f6e20633538376330312c207369676e656420627920707269736d3a6167656e7420616e642061646d697474656420756e6465722074686520617574686f72697479206f6620707269736d3a616c657820627920697473207374616e64696e67206772616e742c20736f2053747564696f20636f6d6d69747320697420746f20697473206f776e207265766973696f6e7320616e6420476974487562207265636569766573206974206f6e6c7920617320746865206d6972726f72206f6620612072656c65617365202856452d373029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: a_quorum_finalizes_a_change_without_a_grant,
+  parameters: [],
+  statement: ((request 0x6d6572676509707269736d3a6167656e7409707269736d3a616c65780963353837633031097369676e6564096f70656e0933093509706173736564096e6f6e65093109310931) = 0x66696e616c697a65643a20746865206d65726765436f6d6d6974207369676e696e67207265717565737420666f72207265766973696f6e20633538376330312c207369676e656420627920707269736d3a6167656e7420616e642061646d697474656420756e6465722074686520617574686f72697479206f6620707269736d3a616c6578206279206974732061646d696e73272071756f72756d2c20736f2053747564696f20636f6d6d69747320697420746f20697473206f776e207265766973696f6e7320616e6420476974487562207265636569766573206974206f6e6c7920617320746865206d6972726f72206f6620612072656c65617365202856452d373029),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_an_unsigned_change,
+  parameters: [],
+  statement: ((request 0x6d6572676509707269736d3a6167656e7409707269736d3a616c6578096335383763303109756e7369676e6564096f70656e0933093509706173736564097374616e64696e67093009310931) = 0x726566757365643a20746865207369676e696e67207265717565737420666f72207265766973696f6e20633538376330312063617272696573206e6f20507269736d204944207369676e6174757265206f6620697473207265717565737465722c20736f206974206973206e6f742061646d69737369626c65202856452d3730207369676e696e675265717565737441646d69737369626c6529),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_change_whose_check_failed,
+  parameters: [],
+  statement: ((request 0x6d6572676509707269736d3a6167656e7409707269736d3a616c65780963353837633031097369676e6564096f70656e09330935096661696c6564097374616e64696e67093009310931) = 0x726566757365643a207468652073747564696f20636865636b20646964206e6f742070617373206f6e207265766973696f6e20633538376330312c20736f206e6f206368616e676520697320636f6d6d6974746564202853747564696f2e52756e74696d652e4761746529),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_change_with_neither_grant_nor_quorum,
+  parameters: [],
+  statement: ((request 0x6d6572676509707269736d3a6167656e7409707269736d3a616c65780963353837633031097369676e6564096f70656e0933093509706173736564096e6f6e65093009310931) = 0x726566757365643a20746865207369676e696e67207265717565737420666f72207265766973696f6e206335383763303120686173206e6569746865722061207374616e64696e67206772616e74206e6f72206974732061646d696e73272071756f72756d202856452d37302071756f72756d5468726573686f6c6456616c696429),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_an_expired_change,
+  parameters: [],
+  statement: ((request 0x6d6572676509707269736d3a6167656e7409707269736d3a616c65780963353837633031097369676e6564096f70656e0936093509706173736564097374616e64696e67093009310931) = 0x726566757365643a20746865207369676e696e672072657175657374206578706972656420617420617574686f726974792065706f636820352c20616e64207468652065706f6368206973206e6f772036),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

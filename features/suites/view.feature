@@ -14,7 +14,7 @@ Feature: view
   Scenario: A role that acts on behalf of another (prov:actedOnBehalfOf in the D10 matrix) gets the journeys of delegation, coordination and approval, with its instances, so Studio.Gui.View builds that tree and audits each journey
     Given the view model in app/src/Studio/Gui/View.lex.tex
     When prism-code check has Lean's kernel prove Studio.Gui.View.the_delegate_relation_opens_delegation
-    Then the onBehalfOf relation is answered with the coordination, approval and instances journeys, each conforming
+    Then the onBehalfOf relation is answered with the coordination, chat, approval, inbox, change, history, code and instances journeys, each conforming
     And prism-code build replays that request, answered with that answer
 
   @VS-227 @build
